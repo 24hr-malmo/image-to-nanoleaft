@@ -50,7 +50,7 @@ encoder.createReadStream().pipe(fs.createWriteStream(outPath));
 encoder.start();
 encoder.setRepeat(0);            // 0 = loop forever
 encoder.setDelay(FRAME_DELAY_MS);
-encoder.setQuality(10);
+encoder.setQuality(1);           // 1 = best (smallest color-cube error), important for 10x10
 
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
@@ -70,12 +70,13 @@ for (let f = 0; f < FRAMES; f++) {
             ctx.fillRect(col.x, headY, 1, 1);
         }
 
-        // Trail: fade from bright to dim green behind the head
+        // Trail: fade from bright to dim green behind the head.
+        // Values chosen for good separation when GIF-palette quantized.
+        const TRAIL_SHADES = [192, 128, 64]; // one per trail step
         for (let t = 1; t <= TRAIL; t++) {
             const ty = headY - t;
             if (ty < 0 || ty >= H) continue;
-            // Fade brightness as we go further behind the head
-            const shade = Math.max(32, 200 - t * 60); // 140, 80, 32
+            const shade = TRAIL_SHADES[t - 1];
             ctx.fillStyle = `rgb(0, ${shade}, 0)`;
             ctx.fillRect(col.x, ty, 1, 1);
         }

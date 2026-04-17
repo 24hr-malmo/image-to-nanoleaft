@@ -406,6 +406,44 @@ await test('20. default options produce sensible defaults (loop=true, preroll=50
     });
 });
 
+await test('21. hacker-rain.gif: 10x10 animation through full 10x10 matrix works', async () => {
+    // Build a full 10x10 single-controller matrix with panels 1..100.
+    const rows = [];
+    for (let y = 0; y < 10; y++) {
+        const row = [];
+        for (let x = 0; x < 10; x++) row.push('c1:' + (y * 10 + x + 1));
+        rows.push(row.join(' '));
+    }
+    const matrix10 = rows.join('\n');
+
+    const gif = loadFixture('hacker-rain.gif');
+    const mc = await imageToNanoleaf.drawAnimation({
+        controllers: [{ id: 'c1', token: 't', ip: '1.1.1.1' }],
+        matrix: matrix10,
+    }, gif, { syncPrerollMs: 500, minDelayMs: 100 });
+
+    assert.strictEqual(mc.width, 10);
+    assert.strictEqual(mc.height, 10);
+    assert.strictEqual(captured.length, 1, 'one PUT for the only controller');
+
+    const parsed = parseAnimData(captured[0].body.write.animData);
+    assert.strictEqual(parsed.numPanels, 100, 'all 100 panels in animData');
+    assert.strictEqual(parsed.panels[0].numFrames, 61, '60 frames + 1 preroll');
+
+    // Every panel should show some green at some point during the animation.
+    // (Rain passes through every column, and columns span all rows over 60 frames.)
+    const greenPanels = parsed.panels.filter(p =>
+        p.frames.some(f => f.g > 30 && f.r < 50 && f.b < 50)
+    ).length;
+    assert.strictEqual(greenPanels, 100, 'all panels should see green at some frame');
+
+    // Frame 0 (after the preroll) should already have activity - not all-black.
+    // The preroll is a copy of the first real frame, so frames[0] === frames[1]
+    // in terms of color. Check the real frame 1 instead.
+    const anyColumnLit = parsed.panels.some(p => p.frames[1].g > 30);
+    assert.ok(anyColumnLit, 'first real frame should have at least one lit pixel');
+});
+
 // ---- Summary ------------------------------------------------------------
 
 say(`\n--- ${passed} passed, ${failed} failed ---\n`);
