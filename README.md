@@ -145,6 +145,45 @@ or
 
      await imageToNanoleaf.draw(options, yourCoolBuffer);
 
+## Animated GIFs
+
+`drawAnimation(options, gifSource, opts)` plays an animated GIF on the
+canvas by uploading a multi-frame animation to each controller in a single
+HTTP request. The Nanoleaf firmware handles playback and looping, which
+means no per-frame network chatter.
+
+```javascript
+const fs = require('fs');
+const imageToNanoleaf = require('@24hr/image-to-nanoleaf');
+
+const options = {
+    controllers: [ /* ... */ ],
+    matrix: ` /* ... */ `,
+};
+
+(async () => {
+    const buffer = fs.readFileSync('./nyan.gif');
+    await imageToNanoleaf.drawAnimation(options, buffer, {
+        loop: true,          // default true
+        minDelayMs: 100,     // clamp very fast GIFs
+        maxFrames: 120,      // trim long GIFs evenly
+        syncPrerollMs: 500,  // hold-frame to sync controller start times
+    });
+})();
+```
+
+If `gifSource` is not a GIF buffer, `drawAnimation` falls through to
+`draw()` and displays it as a still image.
+
+### Cross-controller sync
+
+Each controller receives its own HTTP PUT, so the playback start times can
+drift by the difference in request completion times. `drawAnimation`
+prepends a `syncPrerollMs` hold frame to every panel's animation, which
+absorbs the PUT-spread so the visible animation begins near-simultaneously
+across controllers. For frame-accurate sync, UDP External Control is the
+longer-term answer.
+
 ## Final comment
 
 This has only been tested with Nanoleaf Canvas.
@@ -152,6 +191,8 @@ This has only been tested with Nanoleaf Canvas.
 
 ## Change Log
 
+- v0.8.0 : Added `drawAnimation()` for playing animated GIFs via
+  multi-frame `animData`. Exposed `createMatrixControl` publicly.
 - 2020-10-24 - v0.6.0 : Added a bufffer mode so that you can add all info to all panels but draw them all at the same time (sending just one requesr for each controller)
 
 
